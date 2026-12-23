@@ -12,6 +12,10 @@ const ProductDetail = () => import('../views/ProductDetail.vue')
 const Cart = () => import('../views/Cart.vue')
 const Checkout = () => import('../views/Checkout.vue')
 const OrderSuccess = () => import('../views/OrderSuccess.vue')
+const Fashion = () => import('../components/Fashion.vue')
+const Mobile = () => import('../components/Mobile.vue')
+const Electronics = () => import('../components/Electronics.vue')
+
 
 // Routes
 const routes = [
@@ -75,6 +79,21 @@ const routes = [
         path: '/product/:id',
         name: 'ProductDetail',
         component: ProductDetail
+    },
+    {
+        path: '/fashion',
+        name: 'Fashion',
+        component: Fashion
+    },
+    {
+        path: '/mobile',
+        name: 'Mobile',
+        component: Mobile
+    },
+    {
+        path: '/electronics',
+        name: 'Electronics',
+        component: Electronics
     },
     {
         path: '/:pathMatch(.*)*',

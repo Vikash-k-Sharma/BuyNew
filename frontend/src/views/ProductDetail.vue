@@ -1,10 +1,38 @@
 <template>
     <div class="min-h-screen bg-gray-50">
 
-        <!-- Loading -->
-        <div v-if="loading" class="py-20 text-center text-gray-500">
-            <i class="fas fa-spinner fa-spin mr-2"></i>
-            Loading product...
+        <!-- Product detail skeleton -->
+        <div v-if="loading" role="status" aria-label="Loading product details"
+            class="mx-auto max-w-7xl px-3 py-5 sm:px-6">
+            <span class="sr-only">Loading product details...</span>
+            <SkeletonBlock class="mb-5 h-4 w-56 max-w-full rounded" />
+
+            <div class="grid gap-6 rounded-xl bg-white p-4 shadow-sm md:grid-cols-2 md:p-6" aria-hidden="true">
+                <div class="space-y-3">
+                    <SkeletonBlock class="h-[300px] w-full rounded-lg sm:h-[450px]" />
+                    <SkeletonBlock class="h-12 w-full rounded-lg" />
+                </div>
+
+                <div class="space-y-4">
+                    <SkeletonBlock class="h-3 w-24 rounded" />
+                    <SkeletonBlock class="h-7 w-4/5 max-w-full rounded" />
+                    <SkeletonBlock class="h-3 w-40 max-w-full rounded" />
+                    <div class="flex items-center gap-3 pt-3">
+                        <SkeletonBlock class="h-9 w-32 rounded" />
+                        <SkeletonBlock class="h-5 w-20 rounded" />
+                    </div>
+                    <SkeletonBlock class="h-4 w-28 rounded" />
+                    <SkeletonBlock class="mt-5 h-px w-full rounded" />
+                    <SkeletonBlock class="h-5 w-40 rounded" />
+                    <div class="space-y-2">
+                        <SkeletonBlock class="h-3 w-full rounded" />
+                        <SkeletonBlock class="h-3 w-full rounded" />
+                        <SkeletonBlock class="h-3 w-4/5 max-w-full rounded" />
+                        <SkeletonBlock class="h-3 w-2/3 max-w-full rounded" />
+                    </div>
+                    <SkeletonBlock class="mt-5 h-20 w-full rounded-lg" />
+                </div>
+            </div>
         </div>
 
         <!-- Error -->
@@ -187,6 +215,7 @@
 import { ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter, RouterLink } from 'vue-router'
 import DOMPurify from 'dompurify'
+import SkeletonBlock from '../components/SkeletonBlock.vue'
 
 const route = useRoute()
 const router = useRouter()

@@ -9,15 +9,26 @@
                 <h1 class="text-2xl font-bold text-gray-900">
                     My Wishlist
                 </h1>
-                <span class="rounded-full bg-[#82103c]/10 px-3 py-1 text-sm font-semibold text-[#82103c]">
+                <span v-if="!loading" class="rounded-full bg-[#82103c]/10 px-3 py-1 text-sm font-semibold text-[#82103c]">
                     {{ products.length }}
                 </span>
+                <SkeletonBlock v-else class="h-7 w-10 rounded-full" />
             </div>
 
-            <!-- Loading -->
-            <div v-if="loading" class="py-20 text-center text-gray-500">
-                <i class="fas fa-spinner fa-spin text-3xl"></i>
-                <p class="mt-3">Loading wishlist...</p>
+            <!-- Wishlist product skeleton -->
+            <div v-if="loading" role="status" aria-label="Loading wishlist"
+                class="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+                <span class="sr-only">Loading wishlist products...</span>
+                <article v-for="item in 6" :key="`wishlist-skeleton-${item}`"
+                    class="overflow-hidden rounded-lg bg-white shadow-sm" aria-hidden="true">
+                    <SkeletonBlock class="aspect-[0.85/1] w-full" />
+                    <div class="space-y-3 p-3">
+                        <SkeletonBlock class="h-4 w-4/5 rounded" />
+                        <SkeletonBlock class="h-5 w-1/2 rounded" />
+                        <SkeletonBlock class="h-3 w-1/3 rounded" />
+                        <SkeletonBlock class="h-9 w-full rounded-md" />
+                    </div>
+                </article>
             </div>
 
             <!-- Error -->
@@ -109,6 +120,7 @@
 <script setup>
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import SkeletonBlock from '../components/SkeletonBlock.vue'
 
 const router = useRouter()
 

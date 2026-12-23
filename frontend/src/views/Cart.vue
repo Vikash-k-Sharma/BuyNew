@@ -5,17 +5,54 @@
             <!-- Page Heading -->
             <h1 class="mb-5 text-xl font-bold text-[#82103c] sm:text-2xl">
                 My Cart
-                <span class="text-sm font-normal text-[#82103c]/70">
+                <span v-if="!loading" class="text-sm font-normal text-[#82103c]/70">
                     ({{ totalItems }} Items)
                 </span>
+                <SkeletonBlock v-else class="ml-2 inline-block h-4 w-20 rounded align-middle" />
             </h1>
 
-            <!-- Loading -->
-            <div v-if="loading" class="rounded-lg bg-white py-16 text-center shadow-sm">
-                <i class="fas fa-spinner fa-spin text-3xl text-[#82103c]"></i>
-                <p class="mt-3 text-sm text-gray-500">
-                    Loading your cart...
-                </p>
+            <!-- Cart skeleton -->
+            <div v-if="loading" role="status" aria-label="Loading your cart"
+                class="grid grid-cols-1 items-start gap-5 lg:grid-cols-3">
+                <span class="sr-only">Loading cart items and price details...</span>
+
+                <div class="space-y-4 lg:col-span-2">
+                    <article v-for="item in 2" :key="`cart-skeleton-${item}`"
+                        class="overflow-hidden rounded-lg border border-[#82103c]/10 bg-white shadow-sm"
+                        aria-hidden="true">
+                        <div class="flex flex-col gap-4 p-4 sm:flex-row">
+                            <SkeletonBlock class="h-32 w-full shrink-0 rounded-lg sm:w-32" />
+                            <div class="min-w-0 flex-1 space-y-4 pt-1">
+                                <SkeletonBlock class="h-5 w-3/4 max-w-full rounded" />
+                                <SkeletonBlock class="h-6 w-28 rounded" />
+                                <div class="flex items-center gap-3">
+                                    <SkeletonBlock class="h-4 w-8 rounded" />
+                                    <SkeletonBlock class="h-9 w-16 rounded" />
+                                </div>
+                                <SkeletonBlock class="h-4 w-40 max-w-full rounded" />
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 border-t border-[#82103c]/10">
+                            <SkeletonBlock class="h-12 rounded-none" />
+                            <SkeletonBlock class="h-12 rounded-none" />
+                        </div>
+                    </article>
+                </div>
+
+                <aside class="space-y-4">
+                    <section class="space-y-5 rounded-lg border border-[#82103c]/10 bg-white p-5 shadow-sm"
+                        aria-hidden="true">
+                        <SkeletonBlock class="h-5 w-36 rounded" />
+                        <div class="space-y-4 border-t border-[#82103c]/10 pt-4">
+                            <SkeletonBlock class="h-4 w-full rounded" />
+                            <SkeletonBlock class="h-4 w-full rounded" />
+                            <SkeletonBlock class="h-4 w-full rounded" />
+                        </div>
+                        <SkeletonBlock class="h-5 w-full rounded" />
+                        <SkeletonBlock class="h-4 w-3/4 max-w-full rounded" />
+                    </section>
+                    <SkeletonBlock class="mx-auto h-12 w-4/5 max-w-full rounded-lg" />
+                </aside>
             </div>
 
             <!-- Error -->
@@ -241,6 +278,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter, RouterLink } from 'vue-router'
+import SkeletonBlock from '../components/SkeletonBlock.vue'
 
 const router = useRouter()
 

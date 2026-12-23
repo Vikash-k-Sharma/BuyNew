@@ -27,14 +27,22 @@ PRODUCT_DISPLAY_FIELDS = (
 )
 
 CART_DOCTYPE = "BuyNew Cart Item"
+ADDRESS_DOCTYPE = "BuyNew Address"
+
 CUSTOMER_ROLE = "BuyNew Customer"
+
+PRODUCTS_CACHE_KEY = "buy_new:products:v1"
+PRODUCTS_CACHE_TTL = 10
+
 MAX_PROFILE_IMAGE_SIZE = 5 * 1024 * 1024
 MAX_PRODUCT_IMAGE_SIZE = 8 * 1024 * 1024
+
 PROFILE_IMAGE_EXTENSIONS = {
     "JPEG": "jpg",
     "PNG": "png",
     "GIF": "gif",
 }
+
 PRODUCT_IMAGE_TYPES = {
     "image/jpeg": "jpg",
     "image/png": "png",
@@ -42,6 +50,39 @@ PRODUCT_IMAGE_TYPES = {
     "image/gif": "gif",
     "image/avif": "avif",
 }
+
+
+def _read_profile_image_upload():
+    uploaded_file = frappe.request.files.get("file")
+
+    if not uploaded_file:
+        frappe.throw("Please choose a profile image to upload")
+
+    content = uploaded_file.stream.read(MAX_PROFILE_IMAGE_SIZE + 1)
+
+    if not content:
+        frappe.throw("The selected image is empty")
+
+    if len(content) > MAX_PROFILE_IMAGE_SIZE:
+        frappe.throw("Profile image must be 5 MB or smaller")
+
+    try:
+        with Image.open(io.BytesIO(content)) as image:
+            image_format = image.format
+            image_width, image_height = image.size
+            image.verify()
+    except Exception:
+        frappe.throw("Please upload a valid JPG, PNG or GIF image")
+
+    extension = PROFILE_IMAGE_EXTENSIONS.get(image_format)
+
+    if not extension:
+        frappe.throw("Only JPG, PNG and GIF images are allowed")
+
+    if image_width * image_height > 20_000_000:
+        frappe.throw("Image dimensions are too large")
+
+    return content, extension
 
 
 def _get_product_image_url(product_name, image_url):
@@ -75,6 +116,7 @@ def _get_user_cart_quantities():
 
 AD_IMAGE_HOST = "rukminim2.flixcart.com"
 MAX_AD_IMAGE_BYTES = 8 * 1024 * 1024
+
 ALLOWED_AD_IMAGE_TYPES = {
     "image/jpeg",
     "image/png",
@@ -186,19 +228,31 @@ def get_ad_image(name):
 
 @frappe.whitelist(allow_guest=True)
 def get_products():
-    meta = frappe.get_meta("Products")
+    products = frappe.cache.get_value(PRODUCTS_CACHE_KEY)
 
-    fields = ["name"] + [
-        field for field in PRODUCT_DISPLAY_FIELDS
-        if meta.has_field(field)
-    ]
+    if products is None:
+        meta = frappe.get_meta("Products")
 
-    products = frappe.get_all(
-        "Products",
-        fields=fields,
-        limit_page_length=100,
-        order_by="creation desc"
-    )
+        fields = ["name"] + [
+            field for field in PRODUCT_DISPLAY_FIELDS
+            if meta.has_field(field)
+        ]
+
+        products = frappe.get_all(
+            "Products",
+            fields=fields,
+            limit_page_length=100,
+            order_by="creation desc"
+        )
+
+        frappe.cache.set_value(
+            PRODUCTS_CACHE_KEY,
+            [dict(product) for product in products],
+            expires_in_sec=PRODUCTS_CACHE_TTL,
+        )
+
+    # Keep user-specific cart quantities and image URLs out of the shared cache.
+    products = [frappe._dict(product) for product in products]
 
     cart_quantities = _get_user_cart_quantities()
 
@@ -209,6 +263,7 @@ def get_products():
         product.product_image = _get_product_image_url(
             product.name, product.product_image
         )
+
         product["cart_quantity"] = cart_quantities.get(product.name, 0)
 
     return products
@@ -216,25 +271,55 @@ def get_products():
 
 @frappe.whitelist(allow_guest=True)
 def get_product_image(product_name):
-    """Serve only the private image attached to a public catalog product."""
-    if not frappe.db.exists("Products", product_name):
+    """Serve the current image attached to a public catalog product."""
+
+    products = frappe.qb.DocType("Products")
+    files = frappe.qb.DocType("File")
+
+    product_rows = (
+        frappe.qb.from_(products)
+        .left_join(files)
+        .on(files.file_url == products.product_image)
+        .select(
+            products.name.as_("product_name"),
+            products.product_image,
+            files.name.as_("file_name"),
+            files.is_private.as_("file_is_private"),
+        )
+        .where(products.name == product_name)
+        .run(as_dict=True)
+    )
+
+    if not product_rows:
         frappe.throw("Product not found", frappe.DoesNotExistError)
 
-    image_url = frappe.db.get_value("Products", product_name, "product_image")
-    if not urlparse(image_url or "").path.startswith("/private/files/"):
+    image_path = urlparse(product_rows[0].product_image or "").path
+
+    is_private = image_path.startswith("/private/files/")
+    is_public = image_path.startswith("/files/")
+
+    if not (is_private or is_public):
         frappe.throw("Private product image not found", frappe.PermissionError)
 
-    file_name = frappe.db.get_value(
-        "File",
-        {"file_url": image_url, "is_private": 1},
-        "name",
+    image_file_row = next(
+        (
+            row for row in product_rows
+            if row.file_name and cint(row.file_is_private) == int(is_private)
+        ),
+        None,
     )
-    if not file_name:
+
+    if not image_file_row:
         frappe.throw("Product image file not found", frappe.DoesNotExistError)
 
-    image_file = frappe.get_doc("File", file_name)
-    content_type = mimetypes.guess_type(image_file.file_name or image_url)[0]
+    image_file = frappe.get_doc("File", image_file_row.file_name)
+
+    content_type = mimetypes.guess_type(
+        image_file.file_name or product_rows[0].product_image
+    )[0]
+
     extension = PRODUCT_IMAGE_TYPES.get(content_type)
+
     if not extension:
         frappe.throw(
             "Product image must be a supported image file",
@@ -245,6 +330,7 @@ def get_product_image(product_name):
         frappe.throw("Product image is too large", frappe.ValidationError)
 
     image_content = image_file.get_content()
+
     if isinstance(image_content, str):
         image_content = image_content.encode("utf-8")
 
@@ -258,6 +344,7 @@ def get_product_image(product_name):
         "display_content_as": "inline",
         "filecontent": image_content,
     })
+
     frappe.local.response_headers["Cache-Control"] = "public, max-age=300"
 
 
@@ -266,6 +353,7 @@ def get_product_image(product_name):
 @frappe.whitelist(allow_guest=True, methods=["GET"])
 def get_csrf_token():
     """Return the current session's CSRF token for the standalone Vite frontend."""
+
     from frappe.sessions import get_csrf_token as get_session_csrf_token
 
     return get_session_csrf_token()
@@ -274,32 +362,11 @@ def get_csrf_token():
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def upload_profile_image():
     """Upload a validated public profile image before a guest creates an account."""
+
     if frappe.session.user != "Guest":
         frappe.throw("Profile images can only be uploaded during registration")
 
-    uploaded_file = frappe.request.files.get("file")
-    if not uploaded_file:
-        frappe.throw("Please choose a profile image to upload")
-
-    content = uploaded_file.stream.read(MAX_PROFILE_IMAGE_SIZE + 1)
-    if not content:
-        frappe.throw("The selected image is empty")
-    if len(content) > MAX_PROFILE_IMAGE_SIZE:
-        frappe.throw("Profile image must be 5 MB or smaller")
-
-    try:
-        with Image.open(io.BytesIO(content)) as image:
-            image_format = image.format
-            image_width, image_height = image.size
-            image.verify()
-    except Exception:
-        frappe.throw("Please upload a valid JPG, PNG or GIF image")
-
-    extension = PROFILE_IMAGE_EXTENSIONS.get(image_format)
-    if not extension:
-        frappe.throw("Only JPG, PNG and GIF images are allowed")
-    if image_width * image_height > 20_000_000:
-        frappe.throw("Image dimensions are too large")
+    content, extension = _read_profile_image_upload()
 
     file_doc = frappe.get_doc({
         "doctype": "File",
@@ -308,6 +375,7 @@ def upload_profile_image():
         "is_private": 0,
         "content": content,
     })
+
     file_doc.insert(ignore_permissions=True)
 
     return {"file_url": file_doc.file_url}
@@ -316,33 +384,13 @@ def upload_profile_image():
 @frappe.whitelist(methods=["POST"])
 def update_current_user_profile_image():
     """Upload a public profile image and assign it to the signed-in user."""
+
     user = frappe.session.user
+
     if not user or user == "Guest":
         frappe.throw("Please login first", frappe.PermissionError)
 
-    uploaded_file = frappe.request.files.get("file")
-    if not uploaded_file:
-        frappe.throw("Please choose a profile image to upload")
-
-    content = uploaded_file.stream.read(MAX_PROFILE_IMAGE_SIZE + 1)
-    if not content:
-        frappe.throw("The selected image is empty")
-    if len(content) > MAX_PROFILE_IMAGE_SIZE:
-        frappe.throw("Profile image must be 5 MB or smaller")
-
-    try:
-        with Image.open(io.BytesIO(content)) as image:
-            image_format = image.format
-            image_width, image_height = image.size
-            image.verify()
-    except Exception:
-        frappe.throw("Please upload a valid JPG, PNG or GIF image")
-
-    extension = PROFILE_IMAGE_EXTENSIONS.get(image_format)
-    if not extension:
-        frappe.throw("Only JPG, PNG and GIF images are allowed")
-    if image_width * image_height > 20_000_000:
-        frappe.throw("Image dimensions are too large")
+    content, extension = _read_profile_image_upload()
 
     file_doc = frappe.get_doc({
         "doctype": "File",
@@ -351,6 +399,7 @@ def update_current_user_profile_image():
         "is_private": 0,
         "content": content,
     })
+
     file_doc.insert(ignore_permissions=True)
 
     frappe.db.set_value("User", user, "user_image", file_doc.file_url)
@@ -439,6 +488,7 @@ def register_customer(
         frappe.throw("Invalid profile image upload")
 
     content_type = mimetypes.guess_type(image_file.file_name or "")[0]
+
     if (content_type or "").lower() not in {
         "image/jpeg",
         "image/png",
@@ -466,6 +516,7 @@ def register_customer(
     user.insert(ignore_permissions=True)
 
     update_password(user.name, password)
+
     frappe.local.login_manager.login_as(user.name)
 
     return {
@@ -535,10 +586,22 @@ def add_to_cart(product):
     if not product:
         frappe.throw("Product is required")
 
-    if not frappe.db.exists("Products", product):
-        frappe.throw("Product not found")
+    item = frappe.db.get_value(
+        "Products",
+        product,
+        [
+            "name",
+            "stock_quantity",
+            "stock_status",
+            "products_name",
+            "product_image",
+            "selling_price",
+        ],
+        as_dict=True,
+    )
 
-    item = frappe.get_doc("Products", product)
+    if not item:
+        frappe.throw("Product not found")
 
     if (
         cint(item.stock_quantity) <= 0
@@ -632,19 +695,14 @@ def update_cart_quantity(cart_item, quantity):
     if not cart_item:
         frappe.throw("Cart item not found")
 
-    owned_item = frappe.db.get_value(
-        CART_DOCTYPE,
-        {
-            "name": cart_item,
-            "user": user
-        },
-        "name"
-    )
-
-    if not owned_item:
+    try:
+        doc = frappe.get_doc(CART_DOCTYPE, cart_item)
+    except frappe.DoesNotExistError:
         frappe.throw("Cart item not found")
 
-    doc = frappe.get_doc(CART_DOCTYPE, owned_item)
+    if doc.user != user:
+        frappe.throw("Cart item not found")
+
     doc.quantity = quantity
     doc.save(ignore_permissions=True)
 
@@ -692,10 +750,15 @@ def remove_from_cart(cart_item):
 
 @frappe.whitelist(allow_guest=True)
 def get_product(product_name):
-    if not frappe.db.exists("Products", product_name):
-        frappe.throw("Product not found")
+    product = frappe.db.get_value(
+        "Products",
+        product_name,
+        ["name", *PRODUCT_DISPLAY_FIELDS],
+        as_dict=True,
+    )
 
-    product = frappe.get_doc("Products", product_name)
+    if not product:
+        frappe.throw("Product not found")
 
     return {
         "name": product.name,
@@ -714,6 +777,139 @@ def get_product(product_name):
         "stock_quantity": product.stock_quantity,
         "stock_status": product.stock_status,
         "cart_quantity": _get_user_cart_quantities().get(product.name, 0)
+    }
+
+
+# CUSTOMER DELIVERY ADDRESS
+
+def _get_customer_address_values(
+    customer_name, phone, address, city, state, pincode
+):
+    """Clean and validate a customer's delivery address."""
+
+    values = {
+        "customer_name": (customer_name or "").strip(),
+        "phone": re.sub(r"\s+", "", str(phone or "")),
+        "address": (address or "").strip(),
+        "city": (city or "").strip(),
+        "state": (state or "").strip(),
+        "pincode": re.sub(r"\s+", "", str(pincode or "")),
+    }
+
+    if not all(values.values()):
+        frappe.throw("Please fill all delivery address details")
+
+    if not re.fullmatch(r"[0-9]{10}", values["phone"]):
+        frappe.throw("Please enter a valid 10 digit phone number")
+
+    if not re.fullmatch(r"[0-9]{6}", values["pincode"]):
+        frappe.throw("Please enter a valid 6 digit pincode")
+
+    return values
+
+
+def _save_customer_address(
+    user, customer_name, phone, address, city, state, pincode
+):
+    """Create or update only the address owned by the supplied session user."""
+
+    if not user or user == "Guest":
+        frappe.throw("Please login first", frappe.PermissionError)
+
+    if not frappe.db.exists("DocType", ADDRESS_DOCTYPE):
+        frappe.throw(
+            f'{ADDRESS_DOCTYPE} DocType does not exist. Please create it first.',
+            frappe.DoesNotExistError,
+        )
+
+    values = _get_customer_address_values(
+        customer_name, phone, address, city, state, pincode
+    )
+
+    # Always search by the authenticated user's ID; never accept a user ID
+    # from the browser for address ownership.
+    existing_rows = frappe.get_all(
+        ADDRESS_DOCTYPE,
+        filters={"user": user},
+        fields=["name"],
+        order_by="modified desc",
+        limit_page_length=1,
+    )
+
+    if existing_rows:
+        address_doc = frappe.get_doc(ADDRESS_DOCTYPE, existing_rows[0].name)
+
+        if address_doc.user != user:
+            frappe.throw("Address not found", frappe.PermissionError)
+
+        address_doc.update(values)
+        address_doc.save(ignore_permissions=True)
+
+    else:
+        address_doc = frappe.get_doc({
+            "doctype": ADDRESS_DOCTYPE,
+            "user": user,
+            **values,
+        })
+
+        address_doc.insert(ignore_permissions=True)
+
+    return {
+        "name": address_doc.name,
+        "customer_name": address_doc.customer_name,
+        "phone": address_doc.phone,
+        "address": address_doc.address,
+        "city": address_doc.city,
+        "state": address_doc.state,
+        "pincode": address_doc.pincode,
+    }
+
+
+@frappe.whitelist(methods=["GET"])
+def get_my_address():
+    """Return the saved delivery address of the currently logged-in customer."""
+
+    user = check_cart_user()
+
+    if not frappe.db.exists("DocType", ADDRESS_DOCTYPE):
+        frappe.throw(
+            f'{ADDRESS_DOCTYPE} DocType does not exist. Please create it first.',
+            frappe.DoesNotExistError,
+        )
+
+    rows = frappe.get_all(
+        ADDRESS_DOCTYPE,
+        filters={"user": user},
+        fields=[
+            "name",
+            "customer_name",
+            "phone",
+            "address",
+            "city",
+            "state",
+            "pincode",
+        ],
+        order_by="modified desc",
+        limit_page_length=1,
+    )
+
+    return rows[0] if rows else None
+
+
+@frappe.whitelist(methods=["POST"])
+def save_my_address(customer_name, phone, address, city, state, pincode):
+    """Save or update the current customer's own delivery address."""
+
+    user = check_cart_user()
+
+    saved_address = _save_customer_address(
+        user, customer_name, phone, address, city, state, pincode
+    )
+
+    return {
+        "success": True,
+        "message": "Address saved successfully.",
+        "address": saved_address,
     }
 
 
@@ -791,15 +987,18 @@ def place_order(
     if payment_method not in allowed_methods:
         frappe.throw("Invalid payment method")
 
-    if not all([
-        customer_name,
-        phone,
-        address,
-        city,
-        state,
-        pincode
-    ]):
-        frappe.throw("Please fill all delivery details")
+    # Save/update the signed-in customer's address before creating the order.
+    # Address ownership is determined by the authenticated session user.
+    saved_address = _save_customer_address(
+        user, customer_name, phone, address, city, state, pincode
+    )
+
+    customer_name = saved_address["customer_name"]
+    phone = saved_address["phone"]
+    address = saved_address["address"]
+    city = saved_address["city"]
+    state = saved_address["state"]
+    pincode = saved_address["pincode"]
 
     cart_items = frappe.get_all(
         "BuyNew Cart Item",
@@ -818,6 +1017,7 @@ def place_order(
         frappe.throw("Your cart is empty")
 
     order_items = []
+    product_docs = {}
     subtotal = 0
 
     for item in cart_items:
@@ -827,7 +1027,13 @@ def place_order(
         if quantity <= 0:
             frappe.throw(f"Invalid quantity for {item.product_name}")
 
-        product = frappe.get_doc("Products", item.product)
+        product = product_docs.get(item.product)
+
+        if product is None:
+            product = product_docs[item.product] = frappe.get_doc(
+                "Products", item.product
+            )
+
         available_stock = int(product.stock_quantity or 0)
 
         if available_stock < quantity:
@@ -879,13 +1085,15 @@ def place_order(
 
     # Update product stock
     for item in cart_items:
-        product = frappe.get_doc("Products", item.product)
+        product = product_docs[item.product]
 
         product.stock_quantity = (
             int(product.stock_quantity or 0) - int(item.quantity or 0)
         )
 
         product.save(ignore_permissions=True)
+
+    frappe.cache.delete_value(PRODUCTS_CACHE_KEY)
 
     # Clear customer cart
     for item in cart_items:
@@ -906,9 +1114,10 @@ def place_order(
     }
 
 
+# ADD TO WISHLIST
+
 @frappe.whitelist()
 def add_to_wishlist(product):
-
     user = frappe.session.user
 
     if user == "Guest":
@@ -947,7 +1156,6 @@ def add_to_wishlist(product):
 
 @frappe.whitelist()
 def get_wishlist():
-
     user = frappe.session.user
 
     if user == "Guest":
@@ -966,34 +1174,46 @@ def get_wishlist():
         order_by="creation desc"
     )
 
-    products = []
+    product_names = list({item.product for item in wishlist if item.product})
 
-    for item in wishlist:
+    if not product_names:
+        return []
 
-        if not frappe.db.exists("Products", item.product):
-            continue
-
-        product = frappe.get_doc(
+    products_by_name = {
+        product.name: product
+        for product in frappe.get_all(
             "Products",
-            item.product
+            filters={"name": ["in", product_names]},
+            fields=[
+                "name",
+                "products_name",
+                "product_image",
+                "selling_price",
+                "mrp",
+                "category",
+            ],
         )
+    }
 
-        products.append({
+    return [
+        {
             "wishlist_id": item.name,
             "name": product.name,
             "products_name": product.products_name,
-            "product_image": product.product_image,
+            "product_image": _get_product_image_url(
+                product.name, product.product_image
+            ),
             "selling_price": product.selling_price,
             "mrp": product.mrp,
             "category": product.category
-        })
-
-    return products
+        }
+        for item in wishlist
+        if (product := products_by_name.get(item.product))
+    ]
 
 
 @frappe.whitelist()
 def remove_from_wishlist(product):
-
     user = frappe.session.user
 
     if user == "Guest":

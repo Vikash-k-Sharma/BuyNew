@@ -1,6 +1,7 @@
 <script setup>
 import { ref, onUnmounted } from 'vue'
 import { RouterLink } from 'vue-router'
+import SkeletonBlock from '../components/SkeletonBlock.vue'
 
 const first_name = ref('')
 const last_name = ref('')
@@ -337,7 +338,41 @@ onUnmounted(() => {
             </div>
 
             <!-- Right Side -->
-            <div class="p-5 sm:p-8 lg:p-10 flex flex-col justify-center">
+            <div v-if="loading" role="status" aria-label="Creating your account"
+                class="p-5 sm:p-8 lg:p-10 flex flex-col justify-center">
+                <span class="sr-only">Creating your account...</span>
+                <div class="mb-6 space-y-3" aria-hidden="true">
+                    <SkeletonBlock class="h-8 w-48 max-w-full rounded" />
+                    <SkeletonBlock class="h-4 w-64 max-w-full rounded" />
+                </div>
+
+                <div class="space-y-5" aria-hidden="true">
+                    <div class="flex items-center gap-4 rounded-lg border border-gray-100 bg-gray-50 p-4">
+                        <SkeletonBlock class="h-20 w-20 shrink-0 rounded-full" />
+                        <div class="flex-1 space-y-3">
+                            <SkeletonBlock class="h-10 w-full rounded-lg" />
+                            <SkeletonBlock class="h-3 w-40 max-w-full rounded" />
+                        </div>
+                    </div>
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <SkeletonBlock class="h-12 rounded-lg" />
+                        <SkeletonBlock class="h-12 rounded-lg" />
+                    </div>
+                    <SkeletonBlock class="h-12 w-full rounded-lg" />
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <SkeletonBlock class="h-12 rounded-lg" />
+                        <SkeletonBlock class="h-12 rounded-lg" />
+                    </div>
+                    <SkeletonBlock class="h-12 w-full rounded-lg" />
+                </div>
+
+                <p class="mt-5 text-center text-sm font-medium text-[#82103c]">
+                    <i class="fas fa-spinner fa-spin mr-2"></i>
+                    Creating your account...
+                </p>
+            </div>
+
+            <div v-else class="p-5 sm:p-8 lg:p-10 flex flex-col justify-center">
 
                 <!-- Header -->
                 <div class="mb-5 sm:mb-6">

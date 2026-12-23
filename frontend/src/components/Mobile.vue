@@ -1,28 +1,67 @@
 <template>
     <section class="w-full bg-white">
 
+        <!-- Heading -->
         <div class="mb-3">
             <h2 class="text-xl font-bold text-[#212121]">
                 Mobiles
             </h2>
         </div>
 
-        <div v-if="loading" class="py-10 text-center text-gray-500">
-            Loading mobiles...
+        <!-- Professional Skeleton Loader -->
+        <div v-if="loading" class="w-full" role="status" aria-label="Loading mobile products">
+            <span class="sr-only">Loading products...</span>
+
+            <div class="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
+
+                <article v-for="item in 6" :key="`skeleton-${item}`" class="min-w-0 rounded-lg bg-white"
+                    aria-hidden="true">
+
+                    <!-- Image Skeleton -->
+                    <div class="skeleton-shimmer aspect-[0.76/1] w-full rounded-lg"></div>
+
+                    <!-- Product Details Skeleton -->
+                    <div class="min-w-0 space-y-2 pt-2">
+
+                        <!-- Product Name -->
+                        <div class="skeleton-shimmer h-3 w-4/5 rounded"></div>
+
+                        <!-- Price -->
+                        <div class="flex items-center gap-2">
+                            <div class="skeleton-shimmer h-4 w-16 rounded"></div>
+                            <div class="skeleton-shimmer h-3 w-10 rounded"></div>
+                        </div>
+
+                        <!-- Bank Offer -->
+                        <div class="skeleton-shimmer h-3 w-3/4 rounded"></div>
+
+                        <!-- Hot Deal -->
+                        <div class="skeleton-shimmer h-3 w-1/3 rounded"></div>
+
+                    </div>
+
+                </article>
+
+            </div>
         </div>
 
+        <!-- Error -->
         <div v-else-if="error" class="py-10 text-center text-red-600">
             {{ error }}
+
             <button @click="getProducts" class="ml-2 font-semibold underline">
                 Try Again
             </button>
         </div>
 
+        <!-- Empty Products -->
         <div v-else-if="visibleProducts.length === 0" class="py-10 text-center text-gray-500">
             No mobile products available.
         </div>
 
+        <!-- Products -->
         <div v-else class="w-full overflow-x-hidden">
+
             <div class="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
 
                 <article v-for="product in visibleProducts" :key="product.name"
@@ -397,3 +436,36 @@ onMounted(() => {
     getWishlist()
 })
 </script>
+
+<style scoped>
+/* Professional Shimmer Skeleton */
+.skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: #f1f3f5;
+}
+
+.skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg,
+            transparent,
+            rgba(255, 255, 255, 0.75),
+            transparent);
+    animation: skeleton-loading 1.4s ease-in-out infinite;
+}
+
+@keyframes skeleton-loading {
+    100% {
+        transform: translateX(100%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer::after {
+        animation: none;
+    }
+}
+</style>

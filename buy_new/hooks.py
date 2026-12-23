@@ -320,5 +320,21 @@ website_route_rules = [
     {
         "from_route": "/my-orders",
         "to_route": "index"
+    },
+    {
+        "from_route": "/fashion",
+        "to_route": "index"
+    },
+    {
+        "from_route": "/mobile",
+        "to_route": "index"
+    },
+    {
+        "from_route": "/electronics",
+        "to_route": "index"
+    },
+    {
+        "from_route": "/Electronics",
+        "to_route": "index"
     }
 ]

@@ -8,9 +8,23 @@
             </h2>
         </div>
 
-        <!-- Loading -->
-        <div v-if="loading" class="py-10 text-center text-gray-500">
-            Loading fashion products...
+        <!-- Product grid skeleton -->
+        <div v-if="loading" role="status" aria-label="Loading fashion products">
+            <span class="sr-only">Loading fashion products...</span>
+            <div class="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
+                <article v-for="item in 6" :key="`fashion-skeleton-${item}`" class="min-w-0" aria-hidden="true">
+                    <SkeletonBlock class="aspect-[0.76/1] w-full rounded-lg" />
+                    <div class="space-y-2 pt-2">
+                        <SkeletonBlock class="h-3 w-4/5 rounded" />
+                        <div class="flex items-center gap-2">
+                            <SkeletonBlock class="h-4 w-16 rounded" />
+                            <SkeletonBlock class="h-3 w-10 rounded" />
+                        </div>
+                        <SkeletonBlock class="h-3 w-3/4 rounded" />
+                        <SkeletonBlock class="h-3 w-1/3 rounded" />
+                    </div>
+                </article>
+            </div>
         </div>
 
         <!-- Error -->
@@ -119,6 +133,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import SkeletonBlock from './SkeletonBlock.vue'
 
 const router = useRouter()
 const route = useRoute()

@@ -44,6 +44,20 @@
                     <!-- Search Suggestions -->
                     <div v-if="showSuggestions && searchQuery.trim()"
                         class="absolute left-0 right-0 top-full z-[100] mt-1 max-h-[420px] overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl">
+                        <div v-if="searchProductsLoading" role="status" aria-label="Loading search suggestions"
+                            class="space-y-3 p-3">
+                            <span class="sr-only">Loading products...</span>
+                            <div v-for="item in 3" :key="`desktop-search-skeleton-${item}`"
+                                class="flex items-center gap-4" aria-hidden="true">
+                                <SkeletonBlock class="h-14 w-14 shrink-0 rounded-lg" />
+                                <div class="flex-1 space-y-2">
+                                    <SkeletonBlock class="h-3 w-3/4 rounded" />
+                                    <SkeletonBlock class="h-3 w-1/2 rounded" />
+                                    <SkeletonBlock class="h-4 w-20 rounded" />
+                                </div>
+                            </div>
+                        </div>
+
                         <button v-for="product in searchSuggestions" :key="product.name" type="button"
                             @click="selectSuggestion(product)"
                             class="flex w-full items-center gap-4 border-b border-gray-100 px-4 py-3 text-left hover:bg-gray-50">
@@ -66,11 +80,12 @@
                             </div>
                         </button>
 
-                        <div v-if="searchSuggestions.length === 0" class="px-4 py-5 text-center text-sm text-gray-500">
+                        <div v-if="!searchProductsLoading && searchSuggestions.length === 0"
+                            class="px-4 py-5 text-center text-sm text-gray-500">
                             No matching products found.
                         </div>
 
-                        <button type="submit"
+                        <button v-if="!searchProductsLoading" type="submit"
                             class="w-full bg-gray-50 px-4 py-3 text-left text-sm font-semibold text-[#780D32] hover:bg-gray-100">
                             <i class="fas fa-search mr-2"></i>
                             Search for "{{ searchQuery }}"
@@ -87,7 +102,7 @@
                     class="flex items-center text-white transition hover:text-yellow-300">
                     <span class="relative">
                         <i class="far fa-heart text-xl sm:text-2xl"></i>
-                        <span v-if="wishlistCount > 0"
+                        <span
                             class="absolute -right-2 -top-2 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#FFC900] px-1 text-[10px] font-bold text-black">
                             {{ wishlistCount }}
                         </span>
@@ -98,7 +113,9 @@
                 <RouterLink to="/cart" class="flex items-center gap-2 text-white transition hover:text-yellow-300">
                     <span class="relative">
                         <i class="fas fa-shopping-cart text-xl sm:text-2xl"></i>
-                        <span v-if="cartCount > 0"
+                        <SkeletonBlock v-if="cartCountLoading"
+                            class="absolute -right-2 -top-3 h-[17px] w-[17px] rounded-full" />
+                        <span v-else-if="cartCount > 0"
                             class="absolute -right-2 -top-3 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#FFC900] px-1 text-[10px] font-bold text-black">
                             {{ cartCount }}
                         </span>
@@ -109,7 +126,15 @@
                 <div class="h-9 w-px bg-white/30"></div>
 
                 <!-- Login / Register -->
-                <template v-if="!isLoggedIn">
+                <template v-if="authLoading">
+                    <span class="flex items-center gap-2" role="status" aria-label="Loading account">
+                        <span class="sr-only">Loading account...</span>
+                        <SkeletonBlock class="h-9 w-9 rounded-full border-2 border-white/40 sm:h-10 sm:w-10" />
+                        <SkeletonBlock class="hidden h-7 w-16 rounded sm:block" />
+                    </span>
+                </template>
+
+                <template v-else-if="!isLoggedIn">
                     <RouterLink to="/login" class="flex items-center gap-2 text-white transition hover:text-yellow-300">
                         <i class="far fa-user text-xl sm:text-2xl"></i>
                         <span class="hidden text-xs font-semibold leading-tight sm:block">
@@ -185,11 +210,24 @@
                 <!-- Mobile Suggestions -->
                 <div v-if="showSuggestions && searchQuery.trim()"
                     class="absolute left-0 right-0 top-full z-[100] mt-1 max-h-[60vh] overflow-y-auto overscroll-contain rounded-lg border border-gray-200 bg-white shadow-xl">
+                    <div v-if="searchProductsLoading" role="status" aria-label="Loading search suggestions"
+                        class="space-y-3 p-3">
+                        <span class="sr-only">Loading products...</span>
+                        <div v-for="item in 3" :key="`mobile-search-skeleton-${item}`" class="flex items-center gap-3"
+                            aria-hidden="true">
+                            <SkeletonBlock class="h-12 w-12 shrink-0 rounded" />
+                            <div class="flex-1 space-y-2">
+                                <SkeletonBlock class="h-3 w-3/4 rounded" />
+                                <SkeletonBlock class="h-4 w-20 rounded" />
+                            </div>
+                        </div>
+                    </div>
+
                     <button v-for="product in searchSuggestions" :key="product.name" type="button"
                         @click="selectSuggestion(product)"
                         class="flex w-full items-center gap-3 border-b border-gray-100 p-3 text-left">
-                        <img v-if="product.product_image" :src="product.product_image"
-                            :alt="product.products_name" class="h-12 w-12 shrink-0 object-contain" />
+                        <img v-if="product.product_image" :src="product.product_image" :alt="product.products_name"
+                            class="h-12 w-12 shrink-0 object-contain" />
 
                         <div class="min-w-0">
                             <p class="truncate text-sm font-semibold text-gray-800">
@@ -201,14 +239,15 @@
                         </div>
                     </button>
 
-                    <p v-if="searchSuggestions.length === 0" class="p-4 text-center text-sm text-gray-500">
+                    <p v-if="!searchProductsLoading && searchSuggestions.length === 0"
+                        class="p-4 text-center text-sm text-gray-500">
                         No matching products found.
                     </p>
                 </div>
             </div>
         </form>
     </nav>
-
+    <CategoryNavbar v-if="!['/wishlist', '/cart', '/profilepage', '/checkout'].includes(route.path)" />
     <!-- Logout Confirmation Modal -->
     <div v-if="showLogoutConfirm" @click.self="closeLogoutConfirm"
         class="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 px-4">
@@ -250,16 +289,20 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRouter, useRoute, RouterLink } from 'vue-router'
+import SkeletonBlock from './SkeletonBlock.vue'
+import CategoryNavbar from './CategoryNavbar.vue'
 
 const router = useRouter()
 const route = useRoute()
 
 const isLoggedIn = ref(false)
+const authLoading = ref(true)
 const fullName = ref('')
 const userProfile = ref(null)
 
 const searchQuery = ref('')
 const allProducts = ref([])
+const searchProductsLoading = ref(true)
 const showSuggestions = ref(false)
 
 const profileDropdown = ref(false)
@@ -267,10 +310,13 @@ const profileMenuRef = ref(null)
 
 const cartCount = ref(0)
 const wishlistCount = ref(0)
+const cartCountLoading = ref(true)
+const wishlistCountLoading = ref(true)
 
 const showLogoutConfirm = ref(false)
 const isLoggingOut = ref(false)
 const logoutError = ref('')
+
 
 // Refresh CSRF Token
 const refreshCsrfToken = async () => {
@@ -302,6 +348,8 @@ const refreshCsrfToken = async () => {
 
 // Check Login Session
 const checkLogin = async () => {
+    authLoading.value = true
+
     try {
         const response = await fetch(
             '/api/method/buy_new.api.get_session_user',
@@ -339,6 +387,7 @@ const checkLogin = async () => {
 const getUserProfile = async () => {
     if (!isLoggedIn.value) {
         userProfile.value = null
+        authLoading.value = false
         return
     }
 
@@ -364,11 +413,15 @@ const getUserProfile = async () => {
     } catch (error) {
         console.error('Profile Error:', error)
         userProfile.value = null
+    } finally {
+        authLoading.value = false
     }
 }
 
 // Fetch Products
 const getSearchProducts = async () => {
+    searchProductsLoading.value = true
+
     try {
         const response = await fetch(
             '/api/method/buy_new.api.get_products',
@@ -389,6 +442,8 @@ const getSearchProducts = async () => {
 
     } catch (error) {
         console.error('Search Products Error:', error)
+    } finally {
+        searchProductsLoading.value = false
     }
 }
 
@@ -458,6 +513,7 @@ const hideSuggestions = () => {
 const getCartCount = async () => {
     if (!isLoggedIn.value) {
         cartCount.value = 0
+        cartCountLoading.value = false
         return
     }
 
@@ -488,6 +544,8 @@ const getCartCount = async () => {
 
     } catch (error) {
         console.error('Cart Count Error:', error)
+    } finally {
+        cartCountLoading.value = false
     }
 }
 
@@ -596,6 +654,10 @@ watch(
 
 // Update Navbar After Login
 const handleAuthChange = async () => {
+    authLoading.value = true
+    cartCountLoading.value = true
+    wishlistCountLoading.value = true
+
     await checkLogin()
     await getUserProfile()
     await getCartCount()
@@ -614,6 +676,7 @@ const handleProfileUpdate = () => {
 const updateWishlistCount = async () => {
     if (!isLoggedIn.value) {
         wishlistCount.value = 0
+        wishlistCountLoading.value = false
         return
     }
 
@@ -637,6 +700,8 @@ const updateWishlistCount = async () => {
             : 0
     } catch (error) {
         console.error('Wishlist Count Error:', error)
+    } finally {
+        wishlistCountLoading.value = false
     }
 }
 

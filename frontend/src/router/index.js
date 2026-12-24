@@ -15,6 +15,8 @@ const OrderSuccess = () => import('../views/OrderSuccess.vue')
 const Fashion = () => import('../components/Fashion.vue')
 const Mobile = () => import('../components/Mobile.vue')
 const Electronics = () => import('../components/Electronics.vue')
+const Beauty = () => import('../components/Beauty.vue')
+const Books = () => import('../components/Books.vue')
 
 
 // Routes
@@ -94,6 +96,22 @@ const routes = [
         path: '/electronics',
         name: 'Electronics',
         component: Electronics
+    },
+    {
+        path: '/beauty',
+        name: 'Beauty',
+        component: Beauty
+    },
+    {
+        path: '/books',
+        name: 'Books',
+        component: Books
+    },
+    {
+        path: '/my-orders',
+        name: 'MyOrders',
+        component: () => import('../views/MyOrders.vue'),
+        meta: { requiresAuth: true }
     },
     {
         path: '/:pathMatch(.*)*',

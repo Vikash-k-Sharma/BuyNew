@@ -4,17 +4,16 @@
         <div class="buynew-ads-layout">
 
             <!-- Main Banner -->
-            <div class="buynew-main-banner">
-
+            <div class="buynew-main-banner cursor-pointer" @click="openMobilePage">
                 <div v-if="(loading && !currentMainAd) || (currentMainAd && mainImageLoadedUrl !== currentMainAd.ad_img)"
-                    class="buynew-image-skeleton" role="status" aria-label="Loading advertisement image"></div>
+                    class="buynew-image-skeleton"></div>
 
                 <Transition name="ad-fade">
                     <img v-if="currentMainAd?.ad_img" :key="currentMainAd.ad_img" :src="currentMainAd.ad_img"
-                        :alt="currentMainAd.name || 'Advertisement'"
-                        fetchpriority="high"
-                        :class="['buynew-main-image', { 'is-loaded': mainImageLoadedUrl === currentMainAd.ad_img }]"
-                        @load="handleMainImageLoad" @error="handleImageError" />
+                        :alt="currentMainAd.name || 'Advertisement'" fetchpriority="high" :class="[
+                            'buynew-main-image',
+                            { 'is-loaded': mainImageLoadedUrl === currentMainAd.ad_img }
+                        ]" @load="handleMainImageLoad" @error="handleImageError" />
                 </Transition>
 
                 <div v-if="apiError && !currentMainAd" class="buynew-ad-message">
@@ -26,12 +25,14 @@
                 </div>
 
                 <!-- Previous -->
-                <button v-if="mainAds.length > 1" type="button" class="buynew-ad-arrow left-3" @click="previousSlide">
+                <button v-if="mainAds.length > 1" type="button" class="buynew-ad-arrow left-3"
+                    aria-label="Previous advertisement" @click.stop="previousSlide">
                     <i class="fas fa-chevron-left"></i>
                 </button>
 
                 <!-- Next -->
-                <button v-if="mainAds.length > 1" type="button" class="buynew-ad-arrow right-3" @click="nextSlide">
+                <button v-if="mainAds.length > 1" type="button" class="buynew-ad-arrow right-3"
+                    aria-label="Next advertisement" @click.stop="nextSlide">
                     <i class="fas fa-chevron-right"></i>
                 </button>
 
@@ -39,29 +40,35 @@
                 <div v-if="mainAds.length > 1" class="buynew-ad-dots">
                     <button v-for="(ad, index) in mainAds" :key="ad.name || index" type="button"
                         :class="currentIndex === index ? 'active-dot' : 'normal-dot'"
-                        @click="goToSlide(index)"></button>
+                        :aria-label="`Go to advertisement ${index + 1}`" @click.stop="goToSlide(index)"></button>
                 </div>
-
             </div>
 
             <!-- Side Banner -->
-            <div class="buynew-side-banner">
-                <div v-if="!sideImageLoaded && !sideImageFailed" class="buynew-image-skeleton" role="status"
-                    aria-label="Loading advertisement image"></div>
-                <img v-if="!sideImageFailed" :src="bigFashImage" alt="Big Fashion Advertisement"
-                    :class="['buynew-side-image', { 'is-loaded': sideImageLoaded }]"
-                    @load="sideImageLoaded = true" @error="handleSideImageError" />
-                <div v-else class="buynew-ad-message">Advertisement unavailable.</div>
+
+            <div class="buynew-side-banner cursor-pointer" @click="openFashionPage">
+                <div v-if="!sideImageLoaded && !sideImageFailed" class="buynew-image-skeleton"></div>
+
+                <img v-if="!sideImageFailed" :src="bigFashImage" alt="Big Fashion Advertisement" :class="[
+                    'buynew-side-image',
+                    { 'is-loaded': sideImageLoaded }
+                ]" @load="sideImageLoaded = true" @error="handleSideImageError" />
+
+                <div v-else class="buynew-ad-message">
+                    Advertisement unavailable.
+                </div>
             </div>
 
         </div>
-
     </section>
 </template>
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { useRouter } from 'vue-router'
 import bigFashImage from '../assets/BigFash.webp'
+
+const router = useRouter()
 
 // Advertisement data
 const ads = ref([])
@@ -74,6 +81,15 @@ const sideImageFailed = ref(false)
 
 let slideTimer = null
 
+// Open Mobile Page
+const openMobilePage = () => {
+    router.push('/mobile')
+}
+
+// Open Fashion Page
+const openFashionPage = () => {
+    router.push('/fashion')
+}
 // Main banner advertisements
 const mainAds = computed(() => {
     if (ads.value.length > 1) {
@@ -153,9 +169,10 @@ const startAutoSlide = () => {
     }
 }
 
-// Main image error
+// Main image load
 const handleMainImageLoad = (event) => {
     const loadedUrl = event.currentTarget.getAttribute('src') || ''
+
     mainImageLoadedUrl.value = loadedUrl
 
     if (loadedUrl === currentMainAd.value?.ad_img) {
@@ -163,8 +180,10 @@ const handleMainImageLoad = (event) => {
     }
 }
 
+// Main image error
 const handleImageError = (event) => {
     const failedImage = event.currentTarget.getAttribute('src')
+
     console.error('Main banner image failed:', event.currentTarget.src)
 
     if (!failedImage) return
@@ -174,6 +193,7 @@ const handleImageError = (event) => {
     }
 
     ads.value = ads.value.filter(ad => ad.ad_img !== failedImage)
+
     currentIndex.value = 0
     startAutoSlide()
 }
@@ -215,12 +235,9 @@ const getAds = async () => {
             throw new Error('Invalid advertisements response.')
         }
 
-        ads.value = result.message.filter(ad => {
-            return ad && ad.ad_img
-        })
+        ads.value = result.message.filter(ad => ad && ad.ad_img)
 
         currentIndex.value = 0
-
         startAutoSlide()
 
     } catch (error) {
@@ -242,7 +259,6 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* Banner layout */
 .buynew-ads-layout {
     display: flex !important;
     flex-direction: row !important;
@@ -252,7 +268,6 @@ onUnmounted(() => {
     height: 216px;
 }
 
-/* Main banner */
 .buynew-main-banner {
     position: relative;
     flex: 3 1 0 !important;
@@ -286,19 +301,25 @@ onUnmounted(() => {
     inset: 0;
     z-index: 1;
     overflow: hidden;
-    background: linear-gradient(100deg, #e5e7eb 25%, #f3f4f6 45%, #e5e7eb 65%);
+    background: linear-gradient(100deg,
+            #e5e7eb 25%,
+            #f3f4f6 45%,
+            #e5e7eb 65%);
     background-size: 200% 100%;
     animation: buynew-skeleton-shimmer 1.25s ease-in-out infinite;
 }
 
 @keyframes buynew-skeleton-shimmer {
-    from { background-position: 100% 0; }
-    to { background-position: -100% 0; }
+    from {
+        background-position: 100% 0;
+    }
+
+    to {
+        background-position: -100% 0;
+    }
 }
 
-/* Side banner */
 .buynew-side-banner {
-    display: block !important;
     position: relative;
     flex: 1 1 0 !important;
     width: 25%;
@@ -307,24 +328,20 @@ onUnmounted(() => {
     overflow: hidden;
     border-radius: 12px;
     background: #f3f4f6;
-    visibility: visible !important;
-    opacity: 1 !important;
 }
 
 .buynew-side-image {
     position: relative;
     z-index: 2;
-    display: block !important;
-    width: 100% !important;
-    height: 100% !important;
-    max-width: none;
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     object-position: center;
     opacity: 0;
     transition: opacity .25s ease;
 }
 
-/* Fade animation */
 .ad-fade-enter-active,
 .ad-fade-leave-active {
     transition: opacity .45s ease;
@@ -340,7 +357,6 @@ onUnmounted(() => {
     inset: 0;
 }
 
-/* Arrows */
 .buynew-ad-arrow {
     position: absolute;
     top: 50%;
@@ -362,7 +378,6 @@ onUnmounted(() => {
     background: #fff;
 }
 
-/* Dots */
 .buynew-ad-dots {
     position: absolute;
     bottom: 10px;
@@ -394,26 +409,22 @@ onUnmounted(() => {
     cursor: pointer;
 }
 
-/* Messages */
 .buynew-ad-message {
     display: flex;
     width: 100%;
     height: 100%;
     align-items: center;
     justify-content: center;
-    gap: 10px;
     color: #6b7280;
     font-size: 14px;
 }
 
-/* Tablet */
 @media (max-width: 1023px) {
     .buynew-ads-layout {
         height: 180px;
     }
 }
 
-/* Mobile */
 @media (max-width: 767px) {
     .buynew-ads-layout {
         flex-direction: column !important;
@@ -438,18 +449,18 @@ onUnmounted(() => {
     }
 }
 
-/* Small mobile */
 @media (max-width: 380px) {
     .buynew-main-banner {
         height: 125px;
     }
-
 }
 
 @media (prefers-reduced-motion: reduce) {
 
     .ad-fade-enter-active,
-    .ad-fade-leave-active {
+    .ad-fade-leave-active,
+    .buynew-image-skeleton {
+        animation: none;
         transition: none;
     }
 }

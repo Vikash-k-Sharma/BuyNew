@@ -1,48 +1,52 @@
 <template>
     <section class="w-full overflow-hidden bg-white py-3">
-        <div class="flex gap-3 overflow-x-auto px-3 scrollbar-hide snap-x snap-mandatory">
+        <div class="banner-wrapper overflow-hidden">
+            <div class="banner-track flex w-max gap-3 px-3">
 
-            <!-- Dynamic Banners -->
-            <div v-for="banner in banners" :key="banner.id"
-                class="relative h-[180px] min-w-[85%] overflow-hidden rounded-2xl border border-[#b56b50] shadow-sm sm:h-[220px] sm:min-w-[460px] snap-start"
-                :style="{ backgroundColor: banner.bgColor }">
-                <div class="absolute inset-0 flex">
+                <!-- Original banners + duplicate banners for seamless loop -->
+                <template v-for="(banner, index) in loopBanners" :key="`${banner.id}-${index}`">
+                    <div class="relative h-[180px] w-[85vw] max-w-[460px] shrink-0 overflow-hidden rounded-2xl border border-[#b56b50] shadow-sm sm:h-[220px] sm:w-[460px]"
+                        :style="{ backgroundColor: banner.bgColor }">
+                        <div class="absolute inset-0 flex">
 
-                    <!-- Banner Content -->
-                    <div v-if="banner.title" class="z-10 flex w-1/2 flex-col justify-center px-4 sm:px-6"
-                        :class="banner.image ? '' : 'w-full'">
-                        <p v-if="banner.brand" class="mb-3 text-xs font-bold tracking-widest text-[#a34c3d]">
-                            {{ banner.brand }}
-                        </p>
+                            <!-- Banner Content -->
+                            <div v-if="banner.title" class="z-10 flex w-1/2 flex-col justify-center px-4 sm:px-6"
+                                :class="banner.image ? '' : 'w-full'">
+                                <p v-if="banner.brand" class="mb-3 text-xs font-bold tracking-widest text-[#a34c3d]">
+                                    {{ banner.brand }}
+                                </p>
 
-                        <h2 class="font-serif text-xl font-bold leading-tight text-[#914737] sm:text-2xl">
-                            {{ banner.title }}
-                        </h2>
+                                <h2 class="font-serif text-xl font-bold leading-tight text-[#914737] sm:text-2xl">
+                                    {{ banner.title }}
+                                </h2>
 
-                        <p v-if="banner.subtitle" class="mt-2 font-serif text-lg text-[#914737]">
-                            {{ banner.subtitle }}
-                        </p>
+                                <p v-if="banner.subtitle" class="mt-2 font-serif text-lg text-[#914737]">
+                                    {{ banner.subtitle }}
+                                </p>
 
-                        <p v-if="banner.offer" class="mt-1 font-serif text-lg font-bold text-[#a34c3d]">
-                            {{ banner.offer }}
-                        </p>
+                                <p v-if="banner.offer" class="mt-1 font-serif text-lg font-bold text-[#a34c3d]">
+                                    {{ banner.offer }}
+                                </p>
+                            </div>
+
+                            <!-- Banner Image -->
+                            <div v-if="banner.image" class="h-full" :class="banner.title ? 'w-1/2' : 'w-full'">
+                                <img :src="banner.image" :alt="banner.alt || banner.title"
+                                    class="h-full w-full object-cover"
+                                    @error="$event.currentTarget.style.display = 'none'" />
+                            </div>
+
+                        </div>
                     </div>
+                </template>
 
-                    <!-- Banner Image -->
-                    <div v-if="banner.image" class="h-full" :class="banner.title ? 'w-1/2' : 'w-full'">
-                        <img :src="banner.image" :alt="banner.alt || banner.title" class="h-full w-full object-cover"
-                            @error="$event.currentTarget.style.display = 'none'" />
-                    </div>
-
-                </div>
             </div>
-
         </div>
     </section>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, computed } from 'vue'
 
 const banners = ref([
     {
@@ -50,7 +54,7 @@ const banners = ref([
         brand: 'METRO · MOCHI',
         title: 'Heels, sandals...',
         offer: 'Min. 55% Off',
-        image: '/images/heels-banner.jpg',
+        image: 'https://rukminim2.flixcart.com/image/1366/1366/xif0q/computer/z/o/d/-original-imahsfp84myexzpf.jpeg?q=90',
         alt: 'Heels and sandals',
         bgColor: '#f5f1dc'
     },
@@ -64,29 +68,35 @@ const banners = ref([
         bgColor: '#f7f1e6'
     },
     {
-        id: 2,
-        title: 'Korean store',
-        subtitle: 'Dresses, t-shirts...',
-        offer: 'From ₹149',
-        image: '/images/korean-banner.jpg',
-        alt: 'Korean fashion collection',
-        bgColor: '#f7f1e6'
-    },
-    {
-        id: 2,
-        title: 'Korean store',
-        subtitle: 'Dresses, t-shirts...',
-        offer: 'From ₹149',
-        image: '/images/korean-banner.jpg',
-        alt: 'Korean fashion collection',
-        bgColor: '#f7f1e6'
-    },
-    {
         id: 3,
+        title: 'Fashion Collection',
+        subtitle: 'Latest styles...',
+        offer: 'From ₹199',
+        image: '/images/korean-banner.jpg',
+        alt: 'Fashion collection',
+        bgColor: '#f7f1e6'
+    },
+    {
+        id: 4,
         image: '/images/autumn-banner.jpg',
         alt: 'Autumn winter collection',
         bgColor: '#eee7dc'
+    }, {
+        id: 5,
+        brand: 'ELECTRONICS',
+        title: 'Latest Laptops',
+        subtitle: 'Powerful Performance...',
+        offer: 'Best Deals',
+        image: 'https://rukminim2.flixcart.com/image/1366/1366/xif0q/computer/z/o/d/-original-imahsfp84myexzpf.jpeg?q=90',
+        alt: 'Laptop collection',
+        bgColor: '#e8edf5'
     }
+])
+
+// Duplicate banners for continuous loop
+const loopBanners = computed(() => [
+    ...banners.value,
+    ...banners.value
 ])
 
 // Add new banner dynamically
@@ -104,12 +114,27 @@ function addBanner() {
 </script>
 
 <style scoped>
-.scrollbar-hide {
-    -ms-overflow-style: none;
-    scrollbar-width: none;
+.banner-track {
+    animation: bannerLoop 35s linear infinite;
 }
 
-.scrollbar-hide::-webkit-scrollbar {
-    display: none;
+.banner-wrapper:hover .banner-track {
+    animation-play-state: paused;
+}
+
+@keyframes bannerLoop {
+    from {
+        transform: translateX(0);
+    }
+
+    to {
+        transform: translateX(-50%);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .banner-track {
+        animation: none;
+    }
 }
 </style>

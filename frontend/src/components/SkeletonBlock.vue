@@ -1,6 +1,12 @@
 <template>
-    <div class="buynew-skeleton" aria-hidden="true"></div>
+    <div class="buynew-skeleton" :class="$attrs.class" aria-hidden="true"></div>
 </template>
+
+<script setup>
+defineOptions({
+    inheritAttrs: false
+})
+</script>
 
 <style scoped>
 .buynew-skeleton {
@@ -14,7 +20,10 @@
     inset: 0;
     content: '';
     transform: translateX(-100%);
-    background: linear-gradient(90deg, transparent, rgb(255 255 255 / 75%), transparent);
+    background: linear-gradient(90deg,
+            transparent,
+            rgb(255 255 255 / 75%),
+            transparent);
     animation: buynew-shimmer 1.4s ease-in-out infinite;
 }
 

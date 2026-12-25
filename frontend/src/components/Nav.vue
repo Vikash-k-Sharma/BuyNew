@@ -248,7 +248,7 @@
         </form>
     </nav>
     <CategoryNavbar
-        v-if="!['/wishlist', '/cart', '/profilepage', '/checkout', '/login', '/register'].includes(route.path)" />
+        v-if="!['/wishlist', '/cart', '/profilepage', '/checkout', '/login', '/register', '/my-orders'].includes(route.path)" />
     <!-- Logout Confirmation Modal -->
     <div v-if="showLogoutConfirm" @click.self="closeLogoutConfirm"
         class="fixed inset-0 z-[300] flex items-center justify-center bg-black/50 px-4">
@@ -538,10 +538,9 @@ const getCartCount = async () => {
 
         const cartItems = data.message || []
 
-        cartCount.value = cartItems.reduce(
-            (total, item) => total + Number(item.quantity || 0),
-            0
-        )
+        cartCount.value = new Set(
+            cartItems.map(item => item.product).filter(Boolean)
+        ).size
 
     } catch (error) {
         console.error('Cart Count Error:', error)

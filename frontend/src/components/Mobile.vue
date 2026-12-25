@@ -12,7 +12,7 @@
         <div v-if="loading" class="w-full" role="status" aria-label="Loading mobile products">
             <span class="sr-only">Loading products...</span>
 
-            <div class="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
+            <div class="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
 
                 <article v-for="item in 6" :key="`skeleton-${item}`" class="min-w-0 rounded-lg bg-white"
                     aria-hidden="true">
@@ -62,7 +62,7 @@
         <!-- Products -->
         <div v-else class="w-full overflow-x-hidden">
 
-            <div class="grid grid-cols-3 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
+            <div class="grid grid-cols-2 gap-2 md:grid-cols-4 lg:grid-cols-6 lg:gap-3">
 
                 <article v-for="product in visibleProducts" :key="product.name"
                     class="min-w-0 cursor-pointer rounded-lg bg-white transition-transform duration-200 hover:-translate-y-1"

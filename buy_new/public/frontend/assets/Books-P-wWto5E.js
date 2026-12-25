@@ -1,0 +1,1 @@
+import{l as e,x as t}from"./runtime-core.esm-bundler-bjwRZQGE.js";import{n}from"./index-DWRIb4kM.js";var r={};function i(n,r){return t(),e(`h1`,null,`dfkj`)}var a=n(r,[[`render`,i]]);export{a as default};

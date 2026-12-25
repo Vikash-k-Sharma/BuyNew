@@ -1244,3 +1244,34 @@ def remove_from_wishlist(product):
         "success": True,
         "message": "Removed from wishlist"
     }
+# GET MY ORDERS
+
+@frappe.whitelist(methods=["GET"])
+def get_my_orders():
+
+    # Step 1: Get logged-in user
+    user = check_cart_user()
+
+    # Step 2: Fetch user's orders
+    orders = frappe.get_all(
+        "BuyNew Order",
+
+        filters={
+            "customer": user
+        },
+
+        fields=[
+            "name",
+            "customer",
+            "creation",
+            "order_status",
+            "payment_status",
+            "payment_method",
+            "grand_total"
+        ],
+
+        order_by="creation desc"
+    )
+
+    # Step 3: Return orders
+    return orders

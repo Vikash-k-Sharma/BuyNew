@@ -4,7 +4,6 @@
         <Product />
     </div>
 </template>
-
 <script setup>
 import Ad from '../components/Ad.vue'
 import Product from './Products.vue'
